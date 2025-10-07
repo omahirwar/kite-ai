@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>GoKite AI — Agentic Quiz</title>
+<!-- Simple, modern UI inspired by GoKite.ai colors -->
+<style>
+  :root{
+    --bg1:#0b0620;
+    --bg2:#1b083a;
+    --card:#0f0722;
+    --accent:#8a4bff;
+    --accent-2:#5b2bff;
+    --muted:#bfc4d6;
+    --glass: rgba(255,255,255,0.04);
+    --success:#4CE08A;
+    --danger:#FF6B6B;
+    --card-radius:16px;
+  }
+  *{box-sizing:border-box;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; color:var(--muted)}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg1),var(--bg2));-webkit-font-smoothing:antialiased;display:flex;align-items:center;justify-content:center;padding:28px;}
+  .app{
+    width:100%;
+    max-width:980px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:var(--card-radius);
+    padding:28px;
+    box-shadow:0 10px 40px rgba(5,5,20,0.6);
+    display:grid;
+    grid-template-columns: 1fr 360px;
+    gap:20px;
+    align-items:start;
+  }
+
+  /* Left: quiz card */
+  .quiz-card{
+    background:linear-gradient(180deg,var(--card), rgba(20,8,40,0.6));
+    padding:22px;border-radius:12px;
+    min-height:420px;
+  }
+  .header{
+    display:flex;align-items:center;gap:12px;margin-bottom:16px;
+  }
+  .kite{
+    width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;box-shadow:0 6px 30px rgba(90,40,255,0.18);
+  }
+  .kite svg{width:34px;height:34px;filter:drop-shadow(0 3px 10px rgba(0,0,0,0.5))}
+  h1{font-size:20px;margin:0;color:#fff}
+  p.lead{margin:6px 0 0;font-size:13px;color:var(--muted);opacity:0.95}
+
+  .progress-row{display:flex;align-items:center;justify-content:space-between;margin-top:18px;margin-bottom:14px;gap:12px}
+  .progress{
+    background:var(--glass);height:10px;border-radius:999px;flex:1;overflow:hidden;margin-right:12px;
+  }
+  .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0%;transition:width .45s cubic-bezier(.2,.9,.3,1)}
+  .meta{font-size:13px;color:var(--muted)}
+
+  .question{
+    margin-top:8px;font-size:18px;color:#fff;line-height:1.25;
+  }
+
+  .options{display:grid;grid-template-columns:1fr;gap:10px;margin-top:18px}
+  button.option{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);
+    text-align:left;font-size:15px;color:var(--muted);cursor:pointer;transition:transform .12s, box-shadow .12s;
+    display:flex;align-items:center;gap:12px;
+  }
+  button.option:hover{transform:translateY(-3px);box-shadow:0 10px 30px rgba(10,8,30,0.6)}
+  button.option.correct{border-color:rgba(76,224,138,0.25);background:linear-gradient(90deg, rgba(76,224,138,0.06), rgba(76,224,138,0.02));color:#e8fff4}
+  button.option.wrong{border-color:rgba(255,107,107,0.18);background:linear-gradient(90deg, rgba(255,107,107,0.04), transparent);color:#ffdfe0;opacity:0.95}
+  .small{font-size:12px;color:var(--muted)}
+
+  .controls{display:flex;align-items:center;gap:10px;margin-top:18px}
+  button.btn{
+    background:linear-gradient(90deg,var(--accent),var(--accent-2));border:0;padding:10px 14px;border-radius:10px;color:#fff;cursor:pointer;font-weight:600;
+    box-shadow:0 8px 32px rgba(80,40,240,0.14);
+  }
+  button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:10px 12px;border-radius:10px}
+
+  /* Right: leaderboard / info */
+  .side{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    padding:18px;border-radius:12px;min-height:420px;
+  }
+  .side h3{margin:0 0 10px 0;color:#fff}
+  .hint{font-size:13px;color:var(--muted);margin-bottom:12px}
+  .leaderboard{margin-top:14px}
+  .lb-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+  .lb-item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:rgba(255,255,255,0.02);font-size:14px}
+  .pct{font-size:13px;color:var(--muted)}
+  .no-data{font-size:13px;color:var(--muted);opacity:0.9;padding:10px;background:rgba(255,255,255,0.01);border-radius:10px}
+
+  .footer-note{font-size:12px;color:var(--muted);margin-top:14px}
+
+  /* end-screen modal */
+  .end-screen{display:none;padding:18px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));margin-top:16px}
+  .end-screen.active{display:block}
+  .input{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--muted);margin-top:10px}
+  .saved{font-size:13px;color:var(--muted);margin-top:10px}
+  .time-pill{font-weight:700;background:rgba(255,255,255,0.02);padding:6px 8px;border-radius:999px;color:var(--muted);font-size:13px}
+
+  /* responsive */
+  @media (max-width:920px){
+    .app{grid-template-columns:1fr;max-width:760px}
+    .side{order:2}
+  }
+</style>
+</head>
+<body>
+<div class="app" role="application" aria-labelledby="title">
+  <div class="quiz-card" id="quizCard">
+    <div class="header">
+      <div class="kite" aria-hidden="true">
+        <!-- simple kite svg -->
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 8L12 2l8 6-7 12L4 8z" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/></svg>
+      </div>
+      <div>
+        <h1 id="title">GoKite AI — Quick Quiz</h1>
+        <p class="lead">Test your knowledge about the Agentic Layer 1 & winner gets a place on the leaderboard. Click an answer to start audio on correct.</p>
+      </div>
+    </div>
+
+    <div class="progress-row">
+      <div style="display:flex;align-items:center;gap:12px;flex:1">
+        <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+        <div class="meta" id="qMeta">Question <strong id="qIndex">1</strong>/<span id="qTotal">7</span></div>
+      </div>
+      <div class="meta">Score: <span id="score">0</span></div>
+    </div>
+
+    <div class="question" id="questionText">Loading...</div>
+
+    <div class="options" id="options"></div>
+
+    <div class="controls">
+      <button class="btn" id="nextBtn" disabled>Next ▶</button>
+      <button class="ghost" id="skipBtn">Skip</button>
+      <div style="flex:1"></div>
+      <div class="small">Time: <span id="timer">0s</span></div>
+    </div>
+
+    <div class="end-screen" id="endScreen">
+      <h2 style="margin:0;color:#fff">Quiz Completed</h2>
+      <p class="small" id="endSummary">You scored <strong id="finalScore">0</strong> in <span id="finalTime">0</span>s</p>
+      <label class="small" for="nameInput">Enter name for leaderboard</label>
+      <input id="nameInput" class="input" maxlength="20" placeholder="Your name (or nickname)" />
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn" id="saveBtn">Save to Leaderboard</button>
+        <button class="ghost" id="retryBtn">Retry</button>
+      </div>
+      <div class="saved" id="savedMsg" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <aside class="side" aria-labelledby="sideTitle">
+    <h3 id="sideTitle">Leaderboard</h3>
+    <p class="hint">Top performers (score desc, then faster time). Your results are saved locally in this browser.</p>
+
+    <div class="leaderboard" id="leaderboardWrap">
+      <ul class="lb-list" id="lbList"></ul>
+      <div class="no-data" id="lbEmpty" style="display:none">No entries yet — be the first!</div>
+    </div>
+
+    <div style="margin-top:14px">
+      <p class="footer-note">Quiz is based on public GoKite messaging: Agentic Layer 1, Agentic Payments, near-zero fees, PoAI, programmable governance.</p>
+      <p class="footer-note">Play triggers sound on first interaction. This app stores leaderboard in localStorage only.</p>
+    </div>
+  </aside>
+</div>
+
+<!-- Audio (short chime for correct answer) -->
+<audio id="correctAudio" preload="auto">
+  <source src="data:audio/mpeg;base64,//uQZAAAAAAAAAAAAAAAAAAAA..." type="audio/mpeg">
+  <!-- NOTE: Browsers will allow play() only after user gesture; we rely on click -->
+</audio>
+
+<script>
+/*
+  GoKite Quiz - Single file
+  - Questions are GoKite-focused (based on site messaging)
+  - Score: +1 per correct answer
+  - Time measured from first click to quiz completion (used as tiebreaker)
+  - Leaderboard saved in localStorage under key 'gokite_quiz_lb'
+*/
+
+const QUESTIONS = [
+  {
+    q: "What core product is GoKite building?",
+    opts: [
+      "An Agentic Payment Layer 1 for autonomous AI agents",
+      "A data marketplace for images",
+      "A centralized AI cloud service",
+      "A social media platform for AI"
+    ],
+    a: 0
+  },
+  {
+    q: "Which consensus or concept does GoKite emphasize for authenticity of AI activity?",
+    opts: ["Proof of Work (PoW)", "Proof of Artificial Intelligence (PoAI)", "Proof of Stake (PoS)", "Proof of Humanity (PoH)"],
+    a: 1
+  },
+  {
+    q: "What is a key financial capability of the GoKite layer?",
+    opts: ["Agents can autonomously pay and settle in stablecoins", "Agents can only read data but not transact", "It replaces fiat banks", "It primarily mints NFTs for artists"],
+    a: 0
+  },
+  {
+    q: "GoKite advertises near-zero gas and very fast block times. Approximately what block time do they target?",
+    opts: ["Around 1 second average", "Around 30 seconds", "Around 10 minutes", "Instant, 0s"],
+    a: 0
+  },
+  {
+    q: "Which of the following is part of GoKite's platform features?",
+    opts: ["Programmable governance & cryptographic identities for agents", "Built-in image generation engine", "Only wallet creation for humans", "Legacy banking APIs only"],
+    a: 0
+  },
+  {
+    q: "Why might contributors on X (Twitter) be important for projects like GoKite?",
+    opts: ["Community contributions can improve visibility and could influence SBT/airdrop eligibility", "They directly change consensus", "They control validator nodes", "They mint tokens automatically"],
+    a: 0
+  },
+  {
+    q: "What is the main idea of 'Agentic Internet' that GoKite refers to?",
+    opts: [
+      "A web where autonomous AI agents operate, transact, and interact independently",
+      "A network only for human-to-human payments",
+      "A visual design language for websites",
+      "A gaming-only blockchain"
+    ],
+    a: 0
+  }
+];
+
+let state = {
+  idx: 0,
+  score: 0,
+  started: false,
+  startTime: null,
+  endTime: null
+};
+
+const qTotalEl = document.getElementById('qTotal');
+const qIndexEl = document.getElementById('qIndex');
+const questionText = document.getElementById('questionText');
+const optionsWrap = document.getElementById('options');
+const progressBar = document.getElementById('progressBar');
+const scoreEl = document.getElementById('score');
+const nextBtn = document.getElementById('nextBtn');
+const skipBtn = document.getElementById('skipBtn');
+const timerEl = document.getElementById('timer');
+const endScreen = document.getElementById('endScreen');
+const finalScore = document.getElementById('finalScore');
+const finalTime = document.getElementById('finalTime');
+const nameInput = document.getElementById('nameInput');
+const saveBtn = document.getElementById('saveBtn');
+const retryBtn = document.getElementById('retryBtn');
+const savedMsg = document.getElementById('savedMsg');
+const lbList = document.getElementById('lbList');
+const lbEmpty = document.getElementById('lbEmpty');
+const correctAudio = document.getElementById('correctAudio');
+
+qTotalEl.textContent = QUESTIONS.length;
+
+function startTimer(){
+  if(!state.started){
+    state.started = true;
+    state.startTime = Date.now();
+    state.timerInterval = setInterval(()=> {
+      const s = Math.floor((Date.now() - state.startTime)/1000);
+      timerEl.textContent = s + 's';
+    }, 500);
+  }
+}
+
+function updateProgress(){
+  const pct = Math.round(((state.idx) / QUESTIONS.length) * 100);
+  progressBar.style.width = pct + '%';
+  qIndexEl.textContent = Math.min(state.idx+1, QUESTIONS.length);
+}
+
+function showQuestion(){
+  clearOptionsStyle();
+  const q = QUESTIONS[state.idx];
+  questionText.textContent = q.q;
+  optionsWrap.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.type = 'button';
+    btn.innerHTML = `<div style="width:10px;height:10px;border-radius:50%;background:linear-gradient(90deg,var(--accent),var(--accent-2));margin-right:6px;flex:0 0 10px"></div><div>${opt}</div>`;
+    btn.addEventListener('click', () => selectOption(i, btn));
+    optionsWrap.appendChild(btn);
+  });
+  nextBtn.disabled = true;
+  updateProgress();
+}
+
+function clearOptionsStyle(){
+  const nodes = optionsWrap.querySelectorAll('button.option');
+  nodes.forEach(n => { n.classList.remove('correct','wrong'); n.disabled = false; });
+}
+
+function selectOption(choiceIndex, btnEl){
+  startTimer(); // start on first user action
+  const q = QUESTIONS[state.idx];
+  // disable all buttons
+  const all = optionsWrap.querySelectorAll('button.option');
+  all.forEach(b=> b.disabled = true);
+
+  if(choiceIndex === q.a){
+    // correct
+    btnEl.classList.add('correct');
+    state.score += 1;
+    scoreEl.textContent = state.score;
+    // play sound (play will succeed because of user click)
+    try{ correctAudio.currentTime = 0; correctAudio.play().catch(()=>{}); }catch(e){}
+  } else {
+    btnEl.classList.add('wrong');
+    // highlight correct answer
+    all[q.a].classList.add('correct');
+  }
+
+  nextBtn.disabled = false;
+}
+
+nextBtn.addEventListener('click', () => {
+  // move next
+  if(state.idx < QUESTIONS.length - 1){
+    state.idx += 1;
+    showQuestion();
+  } else {
+    finishQuiz();
+  }
+});
+
+skipBtn.addEventListener('click', () => {
+  // treat as answered wrong: show correct then allow next
+  startTimer();
+  const all = optionsWrap.querySelectorAll('button.option');
+  if(all.length) {
+    all.forEach(b => b.disabled = true);
+    const q = QUESTIONS[state.idx];
+    all[q.a].classList.add('correct');
+  }
+  nextBtn.disabled = false;
+});
+
+function finishQuiz(){
+  clearInterval(state.timerInterval);
+  state.endTime = Date.now();
+  const elapsed = Math.max(0, Math.floor((state.endTime - state.startTime)/1000));
+  finalScore.textContent = state.score;
+  finalTime.textContent = elapsed + 's';
+  endScreen.classList.add('active');
+  // show save prompt
+  nameInput.focus();
+}
+
+saveBtn.addEventListener('click', () => {
+  const name = (nameInput.value || 'Anon').trim().slice(0,20);
+  const elapsed = Math.max(0, Math.floor((state.endTime - state.startTime)/1000));
+  const entry = {name, score: state.score, time: elapsed, when: new Date().toISOString()};
+  saveLeaderboardEntry(entry);
+  savedMsg.textContent = "Saved to local leaderboard ✓";
+  renderLeaderboard();
+});
+
+retryBtn.addEventListener('click', () => {
+  resetQuiz();
+});
+
+function resetQuiz(){
+  state.idx = 0; state.score = 0; state.started = false; state.startTime = null; state.endTime = null;
+  scoreEl.textContent = '0';
+  timerEl.textContent = '0s';
+  endScreen.classList.remove('active');
+  nameInput.value = '';
+  savedMsg.textContent = '';
+  showQuestion();
+}
+
+function saveLeaderboardEntry(entry){
+  const key = 'gokite_quiz_lb';
+  const raw = localStorage.getItem(key);
+  let arr = raw ? JSON.parse(raw) : [];
+  arr.push(entry);
+  // sort: score desc, time asc
+  arr.sort((a,b) => {
+    if(b.score !== a.score) return b.score - a.score;
+    return a.time - b.time;
+  });
+  // keep top 20
+  arr = arr.slice(0,20);
+  localStorage.setItem(key, JSON.stringify(arr));
+}
+
+function renderLeaderboard(){
+  const key = 'gokite_quiz_lb';
+  const raw = localStorage.getItem(key);
+  const arr = raw ? JSON.parse(raw) : [];
+  lbList.innerHTML = '';
+  if(arr.length === 0){
+    lbEmpty.style.display = 'block';
+  } else {
+    lbEmpty.style.display = 'none';
+    arr.forEach((e, idx) => {
+      const li = document.createElement('li');
+      li.className = 'lb-item';
+      li.innerHTML = `<div style="display:flex;gap:8px;align-items:center"><strong style="color:#fff">${idx+1}.</strong><div><div style="font-weight:700;color:#fff">${escapeHtml(e.name)}</div><div class="small" style="color:var(--muted);margin-top:2px">${new Date(e.when).toLocaleString()}</div></div></div><div style="text-align:right"><div style="font-weight:700">${e.score} pts</div><div class="pct">${e.time}s</div></div>`;
+      lbList.appendChild(li);
+    });
+  }
+}
+
+function escapeHtml(s){ return (s+'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+// initial
+showQuestion();
+renderLeaderboard();
+
+/* small note: we attempt to load a short audio via data URI above. Many browsers block autoplay;
+   but clicking an option is considered a user gesture, so correctAudio.play() on that click will work.
+*/
+
+/* If you want to reset leaderboard from console:
+   localStorage.removeItem('gokite_quiz_lb')
+*/
+
+</script>
+</body>
+</html>
